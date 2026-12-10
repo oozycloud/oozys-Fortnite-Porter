@@ -1,0 +1,154 @@
+diff --git a/CUE4Parse/UE4/IO/Objects/FIoContainerHeader.cs b/CUE4Parse/UE4/IO/Objects/FIoContainerHeader.cs
+index 0822223..db6ce0f 100644
+--- a/CUE4Parse/UE4/IO/Objects/FIoContainerHeader.cs
++++ b/CUE4Parse/UE4/IO/Objects/FIoContainerHeader.cs
+@@ -3,6 +3,7 @@
+ using CUE4Parse.UE4.Objects.UObject;
+ using CUE4Parse.UE4.Readers;
+ using CUE4Parse.UE4.Versions;
++using CUE4Parse.Utils;
+ 
+ namespace CUE4Parse.UE4.IO.Objects
+ {
+@@ -53,6 +54,8 @@ public enum EIoContainerHeaderVersion // : uint
+         NoExportInfo = 3,
+         SoftPackageReferences = 4,
+         SoftPackageReferencesOffset  = 5,
++        RefOnlyPackages = 6,
++        AlignedArrays = 7,
+ 
+         LatestPlusOne,
+         Latest = LatestPlusOne - 1
+@@ -74,6 +77,7 @@ public class FIoContainerHeader
+         public FIoContainerHeaderPackageRedirect[] PackageRedirects;
+         public FIoContainerHeaderSerialInfo SoftPackageReferencesSerialInfo;
+         public FIoContainerHeaderSoftPackageReferences SoftPackageReferences;
++        public FIoContainerHeaderRefOnlyPackages RefOnlyPackages;
+ 
+         public FIoContainerHeader(FArchive Ar)
+         {
+@@ -105,21 +109,33 @@ public FIoContainerHeader(FArchive Ar)
+                 Ar.Position = continuePos;
+             }
+ 
+-            ReadPackageIdsAndEntries(Ar, out PackageIds, out StoreEntries);
++            SerializePackageArrays(Ar, out PackageIds, out StoreEntries);
+ 
+             if (Version >= EIoContainerHeaderVersion.OptionalSegmentPackages)
+             {
+-                ReadPackageIdsAndEntries(Ar, out OptionalSegmentPackageIds, out OptionalSegmentStoreEntries);
++                SerializePackageArrays(Ar, out OptionalSegmentPackageIds, out OptionalSegmentStoreEntries);
+             }
+             if (Version >= EIoContainerHeaderVersion.Initial)
+             {
+                 ContainerNameMap = FNameEntrySerialized.LoadNameBatch(Ar);
+             }
+-            if (Version >= EIoContainerHeaderVersion.LocalizedPackages)
++
++            if (Version >= EIoContainerHeaderVersion.AlignedArrays)
++            {
++                SerializeAlignedNameTables(Ar);
++            }
++            else
+             {
+-                LocalizedPackages = Ar.ReadArray<FIoContainerHeaderLocalizedPackage>();
++                if (Version >= EIoContainerHeaderVersion.LocalizedPackages)
++                {
++                    LocalizedPackages = Ar.ReadArray<FIoContainerHeaderLocalizedPackage>();
++                }
++
++                PackageRedirects = Ar.ReadArray<FIoContainerHeaderPackageRedirect>();
++                if (Version >= EIoContainerHeaderVersion.RefOnlyPackages)
++                    RefOnlyPackages.PackageIds = Ar.ReadArray<FPackageId>();
+             }
+-            PackageRedirects = Ar.ReadArray<FIoContainerHeaderPackageRedirect>();
++
+             if (Version == EIoContainerHeaderVersion.SoftPackageReferences)
+             {
+                 SoftPackageReferences = new FIoContainerHeaderSoftPackageReferences(Ar);
+@@ -130,6 +146,39 @@ public FIoContainerHeader(FArchive Ar)
+             }
+         }
+ 
++        private void SerializePackageArrays(FArchive Ar, out FPackageId[] packageIds, out FFilePackageStoreEntry[] storeEntries)
++        {
++            if (Version < EIoContainerHeaderVersion.AlignedArrays)
++            {
++                ReadPackageIdsAndEntries(Ar, out packageIds, out storeEntries);
++                return;
++            }
++
++            var numPackageIds = Ar.Read<int>();
++            var storeEntriesSize = Ar.Read<int>();
++
++            packageIds = Ar.ReadArray<FPackageId>(numPackageIds);
++            var storeEntriesEnd = Ar.Position + storeEntriesSize;
++            storeEntries = Ar.ReadArray(packageIds.Length, () => new FFilePackageStoreEntry(Ar, Version));
++            Ar.Position = storeEntriesEnd;
++        }
++
++        private void SerializeAlignedNameTables(FArchive Ar)
++        {
++            // Can be simplified but this is how UE does it
++            var padding = Ar.Position.Align(sizeof(ulong)) - Ar.Position;
++            Ar.Position += padding;
++
++            var numLocalizedPackages = Ar.Read<int>();
++            var numPackageRedirects = Ar.Read<int>();
++            var numRefOnlyPackages = Ar.Read<int>();
++            Ar.Position += sizeof(uint); // reserved
++
++            LocalizedPackages = Ar.ReadArray<FIoContainerHeaderLocalizedPackage>(numLocalizedPackages);
++            PackageRedirects = Ar.ReadArray<FIoContainerHeaderPackageRedirect>(numPackageRedirects);
++            RefOnlyPackages.PackageIds = Ar.ReadArray<FPackageId>(numRefOnlyPackages);
++        }
++
+         private void ReadPackageIdsAndEntries(FArchive Ar, out FPackageId[] packageIds, out FFilePackageStoreEntry[] storeEntries)
+         {
+             packageIds = Ar.ReadArray<FPackageId>();
+diff --git a/CUE4Parse/UE4/IO/Objects/FIoContainerHeaderRefOnlyPackages.cs b/CUE4Parse/UE4/IO/Objects/FIoContainerHeaderRefOnlyPackages.cs
+new file mode 100644
+index 0000000..3a7719f
+--- /dev/null
++++ b/CUE4Parse/UE4/IO/Objects/FIoContainerHeaderRefOnlyPackages.cs
+@@ -0,0 +1,13 @@
++namespace CUE4Parse.UE4.IO.Objects;
++
++public struct FIoContainerHeaderRefOnlyPackages
++{
++    public FPackageId[] PackageIds;
++    public FIoContainerHeaderReferenceGraph SoftPackageReferences;
++
++    public FIoContainerHeaderRefOnlyPackages()
++    {
++        PackageIds = [];
++        SoftPackageReferences = new FIoContainerHeaderReferenceGraph();
++    }
++}
+diff --git a/CUE4Parse/UE4/IO/Objects/FIoContainerHeaderReferenceGraph.cs b/CUE4Parse/UE4/IO/Objects/FIoContainerHeaderReferenceGraph.cs
+new file mode 100644
+index 0000000..65f07fb
+--- /dev/null
++++ b/CUE4Parse/UE4/IO/Objects/FIoContainerHeaderReferenceGraph.cs
+@@ -0,0 +1,21 @@
++using CUE4Parse.UE4.Readers;
++
++namespace CUE4Parse.UE4.IO.Objects;
++
++public class FIoContainerHeaderReferenceGraph
++{
++    public readonly FPackageId[] PackageIds;
++    public readonly byte[] PackageIndices;
++
++    public FIoContainerHeaderReferenceGraph()
++    {
++        PackageIds = [];
++        PackageIndices = [];
++    }
++
++    public FIoContainerHeaderReferenceGraph(FArchive Ar)
++    {
++        PackageIds = Ar.ReadArray<FPackageId>();
++        PackageIndices = Ar.ReadArray<byte>();
++    }
++}

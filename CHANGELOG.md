@@ -2,6 +2,15 @@
 
 Changes to **oozy's porter studio**, formerly **oozy's Fortnite Porter** and **Fortnite Porter Studio**. Entries distinguish verified packaged changes from current development. The beta sequence intentionally resets after 2.2.0.
 
+## beta 0.13.3 — 10 December 2026
+
+- Support reference-only and aligned Fortnite archive headers (versions 6 and 7) without changing the existing exporter interfaces.
+- Restore the installed Fortnite 44.00 scan: 25,209 catalogue entries, zero unreadable candidate packages.
+- Show the actual decoding error when the catalogue is empty, preserving the underlying exception for diagnostics.
+- Verify legacy v5 and newer v6/v7 header layouts with regression fixtures.
+
+[Release notes](docs/releases/beta-0.13.3.md).
+
 ## beta 0.13.2 — 25 November 2026
 
 - Apply enabled thin-film diffuse desaturation, correcting Black Panther’s gold source colours to neutral trim in Blender and Studio.

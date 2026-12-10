@@ -1,0 +1,9 @@
+{
+  "baseCommit": "605672df7a993a90094bad92d30c388d87ae6c1a",
+  "headerSourceCommit": "1f1b7ae6dc1f6e9675bccaaad05f3df12293c3a6",
+  "patches": [
+    "version-options.patch",
+    "infinite-container-headers.patch"
+  ],
+  "sha256": "6f5778c9d732fbe792830dc0a325074e20af710ca9f13ea9369d4092f138459c"
+}

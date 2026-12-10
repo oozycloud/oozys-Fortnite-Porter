@@ -313,6 +313,7 @@ public sealed partial class GameSession : IDisposable
 			GameFile[] array = _provider.Files.Values.Where((GameFile f) => f.Path.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) && IsCandidate(f.Path)).ToArray();
 			List<Cosmetic> list = new List<Cosmetic>();
 			int num = 0;
+            Exception? firstDecodeError=null;
 			for (int num2 = 0; num2 < array.Length; num2++)
 			{
 				ct.ThrowIfCancellationRequested();
@@ -370,6 +371,7 @@ public sealed partial class GameSession : IDisposable
 				}
 				catch (Exception ex3)
 				{
+                    firstDecodeError??=ex3;
 					num++;
 					if (Warnings.Count < 30)
 					{
@@ -383,7 +385,7 @@ public sealed partial class GameSession : IDisposable
 			}
 			if (list.Count == 0)
 			{
-				throw new IOException($"No skins or pickaxes could be decoded from {array.Length:N0} candidates ({num:N0} failed). Check the engine version and mappings.\n" + Warnings.FirstOrDefault());
+				throw new IOException($"No cosmetics could be decoded from {array.Length:N0} candidates ({num:N0} failed). Check the engine version and mappings.\n" + firstDecodeError?.Message,firstDecodeError);
 			}
 			if (num > 0)
 			{

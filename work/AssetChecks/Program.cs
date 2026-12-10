@@ -2,6 +2,32 @@ using FortniteObj.Core;
 using CUE4Parse.FileProvider;
 using Newtonsoft.Json;
 using System.Reflection;
+if(args.Contains("--container-header-checks")) {
+ foreach(int version in new[]{5,6,7}){
+  using var data=new MemoryStream();using(var w=new BinaryWriter(data,System.Text.Encoding.UTF8,true)){
+   w.Write(0x496f436eU);w.Write(version);w.Write(0UL);w.Write(1);
+   if(version>=7){w.Write(16);w.Write(0x1122334455667788UL);}else{w.Write(0x1122334455667788UL);w.Write(16);}
+   for(int i=0;i<4;i++)w.Write(0); // Empty imported packages and shader hashes.
+   w.Write(0);w.Write(0); // Empty optional segment arrays.
+   w.Write(0); // Empty name batch.
+   if(version>=7){while(data.Position%8!=0)w.Write((byte)0);w.Write(0);w.Write(0);w.Write(1);w.Write(0);w.Write(0x8877665544332211UL);}
+   else{w.Write(0);w.Write(0);if(version>=6){w.Write(1);w.Write(0x8877665544332211UL);}}
+   w.Write(0L);w.Write(0L);
+  }
+  using var ar=new CUE4Parse.UE4.Readers.FByteArchive("container regression",data.ToArray(),new CUE4Parse.UE4.Versions.VersionContainer(CUE4Parse.UE4.Versions.EGame.GAME_UE5_9));
+  var header=new CUE4Parse.UE4.IO.Objects.FIoContainerHeader(ar);
+  if(header.PackageIds.Length!=1 || header.PackageIds[0].id!=0x1122334455667788UL || header.StoreEntries.Length!=1 || header.StoreEntries[0].ImportedPackages.Length!=0 || ar.Position!=ar.Length)throw new Exception("Container layout failed: "+version);
+  if(version>=6 && header.RefOnlyPackages.PackageIds.Single().id!=0x8877665544332211UL)throw new Exception("Reference-only IDs lost");
+ }
+ Console.WriteLine("PASS legacy v5, reference-only v6 and aligned v7 container arrays, package IDs and table alignment");return;
+}
+if(args.Contains("--scan-check")) {
+ string folder=Path.GetFullPath(args[0]);Directory.CreateDirectory(folder);using var scan=new GameSession();
+ Console.WriteLine("Culture check: "+System.Globalization.CultureInfo.GetCultureInfo("en").EnglishName);
+ try{var catalog=await scan.Scan(AppSettings.Load(),new LogProgress(),CancellationToken.None);File.WriteAllText(Path.Combine(folder,"catalog.json"),System.Text.Json.JsonSerializer.Serialize(catalog));Console.WriteLine("SCAN SUCCESS "+catalog.Count);}
+ catch(Exception ex){File.WriteAllText(Path.Combine(folder,"error.txt"),ex.ToString());Console.WriteLine(ex.Message);}
+ File.WriteAllLines(Path.Combine(folder,"warnings.txt"),scan.Warnings);return;
+}
 if(args.Contains("--texture-checks")) {
  using var source=new SkiaSharp.SKBitmap(3,1);
  source.Pixels=new[]{new SkiaSharp.SKColor(210,120,35,255),new SkiaSharp.SKColor(30,30,30,255),new SkiaSharp.SKColor(100,180,70,91)};
@@ -91,7 +117,8 @@ if(args.Contains("--meshdiag") || args.Contains("--cached-export") || args.Conta
  q.Initialize();q.SubmitKeys(compatibility.Keys);q.PostMount();q.LoadVirtualPaths();File.WriteAllText(Path.Combine(output,"engine-config.json"),JsonConvert.SerializeObject(q.DefaultEngine,Formatting.Indented));Console.WriteLine("PROVIDER MOBILE MIN "+q.Versions["SkeletalMesh.KeepMobileMinLODSettingOnDesktop"]);provider=q;list=new();
  if(args.Contains("--cached-export") || args.Contains("--texture-audit")) {
   typeof(GameSession).GetField("_provider",BindingFlags.NonPublic|BindingFlags.Instance)!.SetValue(session,q);
-  list=System.Text.Json.JsonSerializer.Deserialize<List<Cosmetic>>(File.ReadAllText("recovery/site-ghoul/catalog.json"))!;
+  int catalogArg=Array.IndexOf(args,"--catalog");
+  list=System.Text.Json.JsonSerializer.Deserialize<List<Cosmetic>>(File.ReadAllText(catalogArg>=0?args[catalogArg+1]:"recovery/site-ghoul/catalog.json"))!;
  }
 } else {
  list=await session.Scan(AppSettings.Load(),progress,CancellationToken.None);
