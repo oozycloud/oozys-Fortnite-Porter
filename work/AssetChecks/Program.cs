@@ -2,6 +2,7 @@ using FortniteObj.Core;
 using CUE4Parse.FileProvider;
 using Newtonsoft.Json;
 using System.Reflection;
+if(args.Contains("--verbose-parser"))Serilog.Log.Logger = new Serilog.LoggerConfiguration().MinimumLevel.Debug().WriteTo.Sink(new DiagnosticLogSink()).CreateLogger();
 if(args.Contains("--container-header-checks")) {
  foreach(int version in new[]{5,6,7}){
   using var data=new MemoryStream();using(var w=new BinaryWriter(data,System.Text.Encoding.UTF8,true)){
@@ -136,7 +137,8 @@ if(args.Contains("--texture-audit")) {
 }
 if(args.Contains("--animation-probe")) {
  foreach(var path in args.Skip(Array.IndexOf(args,"--animation-probe")+1)) {
-  var exports=provider.LoadPackage(path.Split('.')[0]).GetExports();
+  var pkg=provider.LoadPackage(path.Split('.')[0]);
+  var exports=pkg.GetExports();
   File.WriteAllText(Path.Combine(output,Installation.SafeName(path.Split('/').Last().Split('.')[0])+".json"),JsonConvert.SerializeObject(exports,Formatting.Indented));
  }
  return;
@@ -258,3 +260,6 @@ if(args.Contains("--serve")) {
 class LogProgress:IProgress<string>{public void Report(string s)=>Console.WriteLine(s);}
 
 
+
+
+sealed class DiagnosticLogSink : Serilog.Core.ILogEventSink { public void Emit(Serilog.Events.LogEvent e) { if(e.Level>=Serilog.Events.LogEventLevel.Warning)Console.WriteLine(e.RenderMessage()+" "+e.Exception); } }

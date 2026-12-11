@@ -74,11 +74,12 @@ public sealed partial class GameSession : IDisposable
 		return false;
 	}
 
-	private void WriteAnimation(Cosmetic emote, string folder, IProgress<string> progress, CancellationToken ct, Cosmetic? skin = null, double animationFps = 0.0, string emoteStyle = "Default")
+	private void WriteAnimation(Cosmetic emote, string folder, IProgress<string> progress, CancellationToken ct, Cosmetic? skin = null, double animationFps = 0.0, string emoteStyle = "Default", UAnimationAsset? animationOverride = null, bool includeExtras = true)
 	{
 		UObject uObject = _provider.LoadPackageObject(emote.PackagePath ?? emote.ObjectPath);
 		List<string> list = new List<string>();
-		FPropertyTag fPropertyTag = uObject.Properties.FirstOrDefault((FPropertyTag p) => p.Name.Text == "Animation") ?? throw new IOException("This emote has no skeletal animation (it may be a spray or emoticon).");
+		FPropertyTag? fPropertyTag = uObject.Properties.FirstOrDefault((FPropertyTag p) => p.Name.Text == "Animation");
+        if(animationOverride==null && fPropertyTag==null)throw new IOException("This emote has no skeletal animation (it may be a spray or emoticon).");
 		if ((object)skin != null)
 		{
 			string? text = TextValue(_provider.LoadPackageObject(skin.PackagePath ?? skin.ObjectPath).Properties.FirstOrDefault((FPropertyTag p) => p.Name.Text == "Gender")?.Tag?.GenericValue);
@@ -87,10 +88,10 @@ public sealed partial class GameSession : IDisposable
 				fPropertyTag = uObject.Properties.FirstOrDefault((FPropertyTag p) => p.Name.Text == "AnimationFemaleOverride" && SoftPaths(p.Tag?.GenericValue).Any((FSoftObjectPath x) => !string.IsNullOrEmpty(x.AssetPathName.Text))) ?? fPropertyTag;
 			}
 		}
-		UAnimationAsset asset = ReferencedObjects(fPropertyTag.Tag?.GenericValue, list).OfType<UAnimationAsset>().FirstOrDefault() ?? throw new IOException("The emote's animation could not be loaded. " + string.Join("; ", list));
+		UAnimationAsset asset = animationOverride ?? ReferencedObjects(fPropertyTag?.Tag?.GenericValue, list).OfType<UAnimationAsset>().FirstOrDefault() ?? throw new IOException("The emote's animation could not be loaded. " + string.Join("; ", list));
 		progress.Report("Decoding animation tracks: " + emote.Name);
 		CAnimSet set = asset.ConvertAnims();
-		bool orDefault = uObject.GetOrDefault("bMovingEmote", defaultValue: false);
+		bool orDefault = animationOverride==null && uObject.GetOrDefault("bMovingEmote", defaultValue: false);
 		bool hasMotion = set.Sequences.Any((CAnimSequence s) => EmoteVariants.IsMotion(s.Name, s.SlotName?.ToString()));
 		bool hasStatic = set.Sequences.Any((CAnimSequence s) => EmoteVariants.IsStatic(s.Name));
 		FReferenceSkeleton skeleton = set.Skeleton.ReferenceSkeleton;
@@ -197,6 +198,7 @@ public sealed partial class GameSession : IDisposable
                 }).ToList();
             }
 
+            var segment=(asset as UAnimMontage)?.SlotAnimTracks.Where(s=>s.SlotName.Text==sequence.SlotName?.ToString()).SelectMany(s=>s.AnimTrack.AnimSegments).FirstOrDefault(s=>s.AnimReference.ResolvedObject?.Name.Text==sequence.OriginalSequence.Name);
 			list2.Add(new
 			{
 				Name = sequence.Name,
@@ -209,6 +211,11 @@ public sealed partial class GameSession : IDisposable
                 LoopFrames = loop != null ? intervals : (int?)null,
                 LoopSourceStart = sourceStart,
                 LoopSourceEnd = sourceEnd,
+                Source = sequence.OriginalSequence.GetPathName(),
+                TimelineOwner = asset.GetPathName(),
+                TimelineStart = segment==null ? sourceStart : segment.StartPos+(sourceStart-segment.AnimStartTime)/Math.Abs(segment.GetValidPlayRate()),
+                TimelineRate = segment==null ? rate : rate/Math.Abs(segment.GetValidPlayRate()),
+                SourceRate = rate,
                 Traversal = orDefault,
 				Bones = bones,
 				Tracks = list3,
@@ -236,7 +243,8 @@ public sealed partial class GameSession : IDisposable
 			Style = style,
 			Bones = array,
 			Clips = list2,
-            Audio = ExportEmoteAudio(asset,folder,list,ct),
+            Props = includeExtras ? ExportEmoteProps(emote,asset,set.Skeleton,folder,progress,list,ct) : Array.Empty<object>(),
+            Audio = includeExtras ? ExportEmoteAudio(asset,folder,list,ct) : Array.Empty<object>(),
 			Warnings = list
 		}));
 		progress.Report($"Decoded {list2.Count} animation clips with bone keyframes.");
@@ -365,7 +373,8 @@ public sealed partial class GameSession : IDisposable
 								text3 = path.Substring(0, path.Length - 7);
 							}
 							string packagePath = text3;
-							list.Add(new Cosmetic(export.Name, string.IsNullOrWhiteSpace(text2) ? export.Name : text2, text, export.GetPathName(), availability, packagePath));
+							list.Add(new Cosmetic(export.Name, string.IsNullOrWhiteSpace(text2) ? export.Name : text2, text, export.GetPathName(), availability, packagePath,
+                                Rarity: CosmeticMetadata(export, "Rarity"), Series: CosmeticMetadata(export, "Series")));
 						}
 					}
 				}
@@ -710,7 +719,11 @@ public sealed partial class GameSession : IDisposable
 		{
 			throw new IOException("Animated Blender conversion failed; see blender.log.");
 		}
-		return new ExportResult(text, 0, 0, list.ToArray());
+		int propMeshes=0;
+        string propReport=Path.Combine(text,"emote-props-report.json");
+        if(File.Exists(propReport))using(var report=JsonDocument.Parse(File.ReadAllText(propReport)))
+            propMeshes=report.RootElement.EnumerateArray().Sum(p=>p.GetProperty("Meshes").GetInt32());
+        return new ExportResult(text, propMeshes, Directory.EnumerateFiles(text,"*.png",SearchOption.AllDirectories).Count(), list.ToArray());
 	}
 
 	private static string ReadableMapName(string path)
@@ -1974,7 +1987,11 @@ public sealed partial class GameSession : IDisposable
 		{
 			CleanIntermediates(text);
 		}
-		return new ExportResult(text, 0, 0, list.ToArray());
+		int propMeshes=0;
+        string propReport=Path.Combine(text,"emote-props-report.json");
+        if(File.Exists(propReport))using(var report=JsonDocument.Parse(File.ReadAllText(propReport)))
+            propMeshes=report.RootElement.EnumerateArray().Sum(p=>p.GetProperty("Meshes").GetInt32());
+        return new ExportResult(text, propMeshes, Directory.EnumerateFiles(text,"*.png",SearchOption.AllDirectories).Count(), list.ToArray());
 	}
 
 	private static FPackageIndex[]? ActorMaterials(UObject? actor)

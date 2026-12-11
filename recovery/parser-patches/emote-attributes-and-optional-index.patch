@@ -1,0 +1,47 @@
+diff --git a/CUE4Parse/UE4/IO/IoStoreReader.cs b/CUE4Parse/UE4/IO/IoStoreReader.cs
+index 3d00c0f..3095f99 100644
+--- a/CUE4Parse/UE4/IO/IoStoreReader.cs
++++ b/CUE4Parse/UE4/IO/IoStoreReader.cs
+@@ -578,7 +578,7 @@ private void ReadIndex(char[] pathBuffer, int mountPointLength,
+                     // The multi output index is what UE uses to tell the save realms apart: a base realm
+                     // chunk always has index 0 while a non-zero index is the optional segment UE loads
+                     // on top of the package.
+-                    if (chunkId._chunkIndex != 0)
++                    if (chunkId._chunkIndex != 0 || entry.IsOptionalPackage)
+                     {
+                         OptionalSegmentPackageIdIndex[chunkId.AsPackageId()] = entry;
+                     }
+diff --git a/CUE4Parse/UE4/Objects/Engine/Animation/FAttributeCurve.cs b/CUE4Parse/UE4/Objects/Engine/Animation/FAttributeCurve.cs
+index 3ca5fbb..c0c93a7 100644
+--- a/CUE4Parse/UE4/Objects/Engine/Animation/FAttributeCurve.cs
++++ b/CUE4Parse/UE4/Objects/Engine/Animation/FAttributeCurve.cs
+@@ -3,6 +3,7 @@
+ using CUE4Parse.UE4.Exceptions;
+ using CUE4Parse.UE4.Objects.UObject;
+ using CUE4Parse.Utils;
++using CUE4Parse.UE4.Assets.Objects.Properties;
+ 
+ namespace CUE4Parse.UE4.Objects.Engine.Animation;
+ 
+@@ -23,6 +24,7 @@ public FAttributeCurve(FAssetArchive Ar)
+         ScriptStructPath = new FSoftObjectPath(Ar);
+         var assetPath = ScriptStructPath.AssetPathName;
+ 
++
+         if (assetPath.IsNone)
+             return;
+ 
+@@ -32,7 +34,12 @@ public FAttributeCurve(FAssetArchive Ar)
+             Values = new FStructFallback[Keys.Length];
+             for (var i = 0; i < Keys.Length; i++)
+             {
+-                Values[i] = new FStructFallback(Ar, ScriptStructType);
++                // This native attribute retains a soft-object path on disk even though
++                // current reflection exposes Annotation as TopLevelAssetPath.
++                Values[i] = ScriptStructType == "RelativeBodyAnnotationRef" ? new FStructFallback([
++                    new FPropertyTag { Name = new FName("Annotation"), PropertyType = new FName("SoftObjectProperty"), Tag = new SoftObjectProperty(Ar, ReadType.NORMAL) },
++                    new FPropertyTag { Name = new FName("Time"), PropertyType = new FName("FloatProperty"), Tag = new FloatProperty(Ar, ReadType.NORMAL) }
++                ]) : new FStructFallback(Ar, ScriptStructType);
+             }
+         }
+         else

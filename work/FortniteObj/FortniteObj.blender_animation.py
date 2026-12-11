@@ -73,6 +73,9 @@ def polish_loop(channels, fps, traversal_root=False):
 
 
 def apply_animation(rig, data):
+    try:from .blender_emote_props import ensure_prop_bones
+    except ImportError:from blender_emote_props import ensure_prop_bones
+    ensure_prop_bones(rig,data)
     rig.animation_data_create()
     actions = []
     main_clip = next((c for c in data['Clips'] if not re.search(r'_(intro|outro|breakout|start|end)(?:_|$)', c['Name'], re.I)), data['Clips'][0])

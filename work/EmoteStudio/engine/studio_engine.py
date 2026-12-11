@@ -9,6 +9,7 @@ source_tools=Path(__file__).resolve().parents[2]/'FortniteObj'
 if source_tools.is_dir():sys.path.append(str(source_tools))
 from porter_emote_tools import legacy_payload,unreal_transform
 from porter_emote_tools.blender_animation import apply_animation,local_matrix
+from porter_emote_tools.blender_emote_props import apply_props,ensure_prop_bones,clear_props
 
 def progress(message,value):print('STUDIO_PROGRESS '+json.dumps({'message':message,'progress':value}),flush=True)
 def load(path):bpy.ops.wm.open_mainfile(filepath=str(Path(path).resolve()),use_scripts=False)
@@ -49,7 +50,7 @@ def pack():
  return warnings
 
 def rigs():
- return [{'name':r.name,'bones':len(r.data.bones),'meshes':sum(o.type=='MESH' and o.find_armature()==r for o in bpy.context.scene.objects)} for r in bpy.context.scene.objects if r.type=='ARMATURE']
+ return [{'name':r.name,'bones':len(r.data.bones),'meshes':sum(o.type=='MESH' and o.find_armature()==r for o in bpy.context.scene.objects)} for r in bpy.context.scene.objects if r.type=='ARMATURE' and not r.get('PorterEmotePropTarget')]
 def target_rig(name=None):
  candidates=rigs()
  if not candidates:raise ValueError('This model has no armature. Import a rigged .blend model to add emotes.')
@@ -183,6 +184,8 @@ def selected_action(cfg,manifest):
   if item['emoteId'] in sources:
    payload=copy.deepcopy(sources[item['emoteId']]);payload['Clips']=[payload['Clips'][item['clipIndex']]]
    text=bpy.data.texts.get('Porter Emote.json') or bpy.data.texts.new('Porter Emote.json');text.from_string(json.dumps(payload,indent=1))
+   apply_props(rig,payload,payload['Clips'][0],manifest.get('boneMap',{}))
+ elif rig:clear_props(rig)
  return rig,item
 
 def apply_wheel_pose(rig,pose):
@@ -214,6 +217,7 @@ def export_preview(output,rig,item):
  bpy.ops.object.select_all(action='DESELECT')
  def attached(o):
   if rig is None:return True
+  if o.get('PorterEmotePropTarget')==rig.name:return True
   if o.find_armature()==rig:return True
   parent=o.parent
   while parent:
@@ -272,19 +276,22 @@ def run(cfg):
    audio.append({'file':target.name,'start':float(track.get('Start',0)),'gain':float(track.get('Gain',1)),'loop':bool(track.get('Loop',False))})
   for info,clip in zip(clips,data['Clips']):info['audioOffset']=float(clip.get('LoopSourceStart',0))
   Path(cfg['payloadOutput']).write_text(json.dumps(data),encoding='utf-8')
-  return {'audio':audio,'name':data.get('Name',Path(cfg['source']).stem),'clips':clips,'sourceBones':[b['Name'] for b in data['Bones']]}
+  return {'warnings':data.get('Warnings',[]),'audio':audio,'name':data.get('Name',Path(cfg['source']).stem),'clips':clips,'sourceBones':[b['Name'] for b in data['Bones']]}
  if action=='compose':
   load(cfg['base']);object_mode();rig=target_rig(cfg.get('rig'));base_actions=set(bpy.data.actions);actions=[];mapping_needed=False;source_bones=[];map_result={};source_payloads={}
   original_names={b.name:b.get('SourceName') for b in rig.data.bones}
   for i,emote in enumerate(cfg.get('emotes',[])):
    progress('Applying '+emote['name']+'…',.1+.55*i/max(1,len(cfg['emotes'])));data=json.loads(Path(emote['payload']).read_text(encoding='utf-8'));source_bones=list(dict.fromkeys(source_bones+[b['Name'] for b in data['Bones']]))
    source_payloads[emote['id']]=copy.deepcopy(data)
+   warnings.extend(emote['name']+': '+str(w) for w in data.get('Warnings',[]) if w)
    mapping=mapping_for(rig,data,cfg.get('boneMap') or {});map_result.update(mapping)
+   helpers=ensure_prop_bones(rig,data,mapping);mapping.update(helpers);map_result.update(helpers)
+   for source,target in helpers.items():original_names[target]=source
    required={b['Name'] for b in data['Bones'] if canonical(b['Name']) in {'pelvis','head','spine01','upperarml','upperarmr','thighl','thighr'}}
    if len(mapping)<min(10,len(data['Bones'])) or not required.issubset(mapping):
     mapping_needed=True;warnings.append(emote['name']+': the rig needs a bone map before this emote can be applied.');continue
    for bone in rig.data.bones:
-    if original_names[bone.name] is None:
+    if original_names.get(bone.name) is None:
      if 'SourceName' in bone:del bone['SourceName']
     else:bone['SourceName']=original_names[bone.name]
    porter=all(original_names.get(t) is not None for t in mapping.values())

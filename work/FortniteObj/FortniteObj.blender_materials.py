@@ -380,11 +380,19 @@ if rig and os.path.exists(os.path.join(folder, 'animation.json')):
         if os.path.commonpath([os.path.realpath(folder),audio_path])!=os.path.realpath(folder):raise ValueError('Invalid audio path')
         with open(audio_path,'rb') as stream:track['Data']=base64.b64encode(stream.read()).decode('ascii')
         track['Mime']='audio/wav'
+    for prop in animation_data.get('Props',[]):
+        path=os.path.realpath(os.path.join(folder,prop['File']))
+        if os.path.commonpath([os.path.realpath(folder),path])!=os.path.realpath(folder):raise ValueError('Invalid emote prop path')
+        with open(path,'rb') as stream:prop['Data']=base64.b64encode(stream.read()).decode('ascii')
     payload=bpy.data.texts.get('Porter Emote.json') or bpy.data.texts.new('Porter Emote.json')
     payload.from_string(json.dumps(animation_data,indent=1))
     animation_report=apply_animation(rig,animation_data)
     if not rig.animation_data.action or not rig.animation_data.action_slot:
         raise ValueError('The emote action was not attached to the skin rig')
+    from blender_emote_props import apply_props
+    active_index=next((i for i,r in enumerate(animation_report) if r.get('Active')),0)
+    prop_report=apply_props(rig,animation_data,animation_data['Clips'][active_index])
+    with open(os.path.join(folder,'emote-props-report.json'),'w',encoding='utf-8') as f:json.dump(prop_report,f,indent=2)
     with open(os.path.join(folder,'animation-report.json'),'w',encoding='utf-8') as f:
         json.dump(animation_report,f,indent=2)
 for obj in meshes:

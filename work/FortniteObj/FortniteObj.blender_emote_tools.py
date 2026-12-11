@@ -100,6 +100,9 @@ def import_emote(filepath, target):
         if target.animation_data:
             for track in target.animation_data.nla_tracks:track.mute=True
         result=apply_animation(target,data)
+        from .blender_emote_props import apply_props
+        active=next((i for i,r in enumerate(result) if r.get('Active')),0)
+        apply_props(target,data,data['Clips'][active])
         for obj in bpy.data.objects:
             if obj.find_armature()!=target:continue
             for modifier in obj.modifiers:
@@ -115,7 +118,7 @@ def import_emote(filepath, target):
         elif target.animation_data:target.animation_data_clear()
         for track,muted in previous_tracks:track.mute=muted
         for bone in target.pose.bones:
-            bone.matrix_basis,bone.rotation_mode=previous_pose[bone.name]
+            if bone.name in previous_pose:bone.matrix_basis,bone.rotation_mode=previous_pose[bone.name]
         scene.frame_start,scene.frame_end,scene.render.fps,scene.render.fps_base=previous_time[:4]
         scene.frame_set(previous_time[4],subframe=previous_time[5])
         if previous_rig_type is None:

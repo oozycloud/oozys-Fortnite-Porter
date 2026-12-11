@@ -3,7 +3,8 @@
   "headerSourceCommit": "1f1b7ae6dc1f6e9675bccaaad05f3df12293c3a6",
   "patches": [
     "version-options.patch",
-    "infinite-container-headers.patch"
+    "infinite-container-headers.patch",
+    "emote-attributes-and-optional-index.patch"
   ],
-  "sha256": "6f5778c9d732fbe792830dc0a325074e20af710ca9f13ea9369d4092f138459c"
+  "sha256": "b67b248114a6be47fb0c4db9921cfcacfc448378a41ed624638da7ddf403c607"
 }

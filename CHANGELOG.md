@@ -2,6 +2,16 @@
 
 Changes to **oozy's porter studio**, formerly **oozy's Fortnite Porter** and **Fortnite Porter Studio**. Entries distinguish verified packaged changes from current development. The beta sequence intentionally resets after 2.2.0.
 
+## beta 0.14.0 — 10 December 2026
+
+- Export directly referenced emote meshes with packed textures, socket offsets and visibility timing.
+- Keep independent prop animation through Studio selection, preview and Blender export; verify Air Horn and Dribblin’ with Aang.
+- Fix native relative-body animation attribute decoding, restoring Dribblin’ tracks after the Infinite update.
+- Add labelled series/rarity accents to library cards and the export overlay, with series taking precedence.
+- Report unsupported native particles, actor-only props and mesh decode failures instead of silently treating them as complete.
+
+[Release notes](docs/releases/beta-0.14.0.md).
+
 ## beta 0.13.3 — 10 December 2026
 
 - Support reference-only and aligned Fortnite archive headers (versions 6 and 7) without changing the existing exporter interfaces.

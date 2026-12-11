@@ -15,7 +15,7 @@ public static class BlenderExport
 	public static void Create(string folder, List<string> warnings, IProgress<string> progress, CancellationToken ct, bool required = false)
 	{
 		string text = Path.Combine(folder, "blender_materials.py");
-		string[] array = new string[6] { "blender_materials.py", "blender_rig.py", "blender_animation.py", "blender_fx.py", "blender_physics.py", "blender_surface_fx.py" };
+		string[] array = new string[7] { "blender_materials.py", "blender_rig.py", "blender_animation.py", "blender_fx.py", "blender_physics.py", "blender_surface_fx.py", "blender_emote_props.py" };
 		foreach (string text2 in array)
 		{
 			using Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("FortniteObj." + text2);
