@@ -2,6 +2,16 @@
 
 Changes to **oozy's porter studio**, formerly **oozy's Fortnite Porter** and **Fortnite Porter Studio**. Entries distinguish verified packaged changes from current development. The beta sequence intentionally resets after 2.2.0.
 
+## beta 0.15.0 — 11 December 2026
+
+- Add supported CPU emote effects with mesh/sprite resources, authored particle animation, material changes and point lights.
+- Detect custom effect notifies and preserve Miku Miku Beam's countdown selections.
+- Carry effects through Studio selection, timeline playback, looping and packed project saves.
+- Fix current Fortnite static-mesh LOD decoding and long effect-texture paths.
+- Report unsupported native simulation and shader features explicitly.
+
+[Release notes](docs/releases/beta-0.15.0.md).
+
 ## beta 0.14.1 — 11 December 2026
 
 - Fix neutral card colours when cooked Fortnite definitions omit rarity/series metadata, using exact-ID catalog data with an offline snapshot and refresh cache.

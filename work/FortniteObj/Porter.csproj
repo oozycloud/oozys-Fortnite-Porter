@@ -36,6 +36,9 @@
     <EmbeddedResource Include="FortniteObj.blender_surface_fx.py" LogicalName="FortniteObj.blender_surface_fx.py" />
     <EmbeddedResource Include="FortniteObj.blender_emote_tools.py" LogicalName="FortniteObj.blender_emote_tools.py" />
     <EmbeddedResource Include="FortniteObj.blender_matte_copy.py" LogicalName="FortniteObj.blender_matte_copy.py" />
+    <EmbeddedResource Include="FortniteObj.niagara_vm.py" LogicalName="FortniteObj.niagara_vm.py" />
+    <EmbeddedResource Include="FortniteObj.niagara_sim.py" LogicalName="FortniteObj.niagara_sim.py" />
+    <EmbeddedResource Include="FortniteObj.blender_niagara.py" LogicalName="FortniteObj.blender_niagara.py" />
     <Page Remove="FortniteObj\MainWindow.xaml" />
     <Page Include="FortniteObj\MainWindow.xaml" Generator="MSBuild:Compile" SubType="Designer" LogicalName="mainwindow.xaml" />
     <Resource Remove="assets\porter.ico" />

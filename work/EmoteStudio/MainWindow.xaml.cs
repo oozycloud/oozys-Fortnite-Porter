@@ -14,7 +14,7 @@ public sealed class AudioTrack {public string file{get;set;}="";public double st
 public sealed class EmoteInfo {public List<AudioTrack> audio{get;set;}=[];public string id{get;set;}=Guid.NewGuid().ToString("N");public string name{get;set;}="";public string path{get;set;}="";public string payload{get;set;}="";public List<ClipInfo> clips{get;set;}=[];public string[] warnings{get;set;}=[];}
 public sealed class StudioProject {public int schema{get;set;}=1;public string projectName{get;set;}="Untitled project";public string id{get;set;}=Guid.NewGuid().ToString("N");public JsonObject? model{get;set;}public string rig{get;set;}="";public List<EmoteInfo> emotes{get;set;}=[];public string? selectedEmote{get;set;}public int selectedClip{get;set;}public Dictionary<string,string> boneMap{get;set;}=[];public Dictionary<string,double> wheelPose{get;set;}=[];}
 public partial class MainWindow:Window {
- static readonly string Version=System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(MainWindow).Assembly)?.InformationalVersion.Split('+')[0]??"beta 0.14.1";
+ static readonly string Version=System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(MainWindow).Assembly)?.InformationalVersion.Split('+')[0]??"beta 0.15.0";
  readonly string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"oozycloud","EmoteStudio");
  string Projects=>Path.Combine(root,"projects");string Folder=>Path.Combine(Projects,project.id);string BaseBlend=>Path.Combine(Folder,"base.blend");string SessionBlend=>Path.Combine(Folder,"session.blend");
  readonly string[] args;StudioProject project=new();JsonObject manifest=new();bool initialized,busy;string message="Import a .blend model to begin.",error="",previewUrl="",exportPath="";double progress;long revision;List<string>warnings=[];string blender="";CancellationTokenSource? operation;Process? worker;
@@ -142,6 +142,7 @@ public partial class MainWindow:Window {
    await Web.CoreWebView2.ExecuteScriptAsync("document.getElementById('stop').click();document.getElementById('seek').value='15';document.getElementById('seek').dispatchEvent(new Event('input',{bubbles:true}));");
    await Task.Delay(100);
    string previewState=JsonSerializer.Deserialize<string>(await Web.CoreWebView2.ExecuteScriptAsync("JSON.stringify(window.EmoteStudioPreview)"))??"{}";
+   File.WriteAllText(Path.Combine(output,"preview-state.json"),previewState);
    if(JsonNode.Parse(previewState)?["frame"]?.GetValue<int>()!=15)throw new Exception("Timeline seek did not select frame 15.");
    await Web.CoreWebView2.ExecuteScriptAsync("document.getElementById('step-forward').click();");
    await Task.Delay(100);

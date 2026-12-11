@@ -8,15 +8,15 @@ Export game assets and add emotes to rigged Blender models in one desktop app. S
 
 · [Release history](CHANGELOG.md) · [Report a problem](https://github.com/oozycloud/oozys-Fortnite-Porter/issues)
 
-> **Current tested build: beta 0.14.1.** Fixes missing series/rarity colours with ID-based metadata and offline support, and adds a series/rarity filter above asset type. Local installer, portable package and source backup are available; published older versions remain in [GitHub Releases](https://github.com/oozycloud/oozys-Fortnite-Porter/releases). See [release notes](docs/releases/beta-0.14.1.md) for changes and [available builds](docs/releases/AVAILABLE-BUILDS.md) for preserved older versions.
+> **Current tested build: beta 0.15.0.** Adds supported CPU emote effects, including authored particle animation and material changes in Blender and Studio, and fixes current Fortnite static meshes. Local installer, portable package and source backup are available; published older versions remain in [GitHub Releases](https://github.com/oozycloud/oozys-Fortnite-Porter/releases). See [release notes](docs/releases/beta-0.15.0.md) for changes and [available builds](docs/releases/AVAILABLE-BUILDS.md) for preserved older versions.
 
 ## Two tools, one window
 
 **Porter** browses supported game files and exports models, textures and animations. **Emote Studio** imports a rigged `.blend`, keeps a library of exported emotes, and previews the selected move with a timeline. Save `.blend`, `.glb`, `.fbx` or a portable Studio project. Each tab retains its state while you switch. In Porter, click a model card to open its export overlay; Ctrl-click selects a batch. The old combined skin + emote mode has been removed. Apply emotes through the Emote Studio tab.
 
-Install **oozys-Porter-Studio-Installer (beta 0.14.1).exe**, then run **oozys-Porter-Studio (beta 0.14.1).exe**. Supporting files live in `app`. The installer recognizes earlier Porter installations for Update and preserves existing settings. Blender runs in the background for Studio processing; WebView2 powers the preview. .NET is included.
+Install **oozys-Porter-Studio-Installer (beta 0.15.0).exe**, then run **oozys-Porter-Studio (beta 0.15.0).exe**. Supporting files live in `app`. The installer recognizes earlier Porter installations for Update and preserves existing settings. Blender runs in the background for Studio processing; WebView2 powers the preview. .NET is included.
 
-[Studio workflow and rig compatibility](work/EmoteStudio/README.md) · [Merged release notes](docs/releases/beta-0.14.1.md)
+[Studio workflow and rig compatibility](work/EmoteStudio/README.md) · [Merged release notes](docs/releases/beta-0.15.0.md)
 
 ## What it does
 
@@ -25,7 +25,7 @@ The [website source](website/README.md) includes a dark 3D entrance, a textured 
 - Exports skins, pickaxes, back blings, gliders, emotes, emoticons, sidekicks, prefabs, weapons, building pieces and edits, vehicles, and kicks from a local Fortnite installation.
 - Browses Rocket League cars, known compatible decals, wheels, goal explosions, maps, balls, boosts, trails and other installed cosmetic resources. Mesh assets convert to packed Blender and exchange formats.
 - Creates a `.blend` with the model, rig, materials and texture images packed together.
-- Applies separately exported emotes to rigged models in Emote Studio or with the included Blender tools. Direct mesh props carry packed textures, socket attachments, timing and their own supported animation.
+- Applies separately exported emotes to rigged models in Emote Studio or with the included Blender tools. Direct mesh props carry packed textures, socket attachments, timing and their own supported animation. Supported CPU Niagara effects also carry mesh/sprite resources, particle animation, material changes and point lights.
 - Supports multiple selections, authored cosmetic styles, automatic previews of skin customization combinations, animation resampling and selected animated material effects.
 - Provides a custom title bar with the app name and minimize, maximize/restore and close buttons.
 - Provides a charcoal studio interface with soft-grey text, restrained gold accents and Manrope typography, dark dropdowns, hover help, animated backgrounds and reduced motion.
@@ -55,15 +55,15 @@ Rocket League keys refresh in the background at launch and before scans/exports,
 ## Install or update
 
 1. Download the installer from [GitHub Releases](https://github.com/oozycloud/oozys-Fortnite-Porter/releases).
-2. Run `oozys-Porter-Studio-Installer (beta 0.14.1).exe`.
+2. Run `oozys-Porter-Studio-Installer (beta 0.15.0).exe`.
 3. Choose an installation folder. If the installer detects an existing installation there, it offers **Update**.
 4. Close the running porter before updating, then install.
-5. Open `oozys-Porter-Studio (beta 0.14.1).exe` from that folder.
+5. Open `oozys-Porter-Studio (beta 0.15.0).exe` from that folder.
 
 The installed layout is:
 
 ```text
-oozys-Porter-Studio (beta 0.14.1).exe
+oozys-Porter-Studio (beta 0.15.0).exe
 app/
     Porter.exe
     Porter.dll
@@ -146,7 +146,7 @@ Use **Material Preview** or **Rendered** mode to inspect textures. Play the time
 
 Toon materials use authored colour maps and an outer outline where supported. Garment physics use inferred pins and body collisions. Play sequentially from frame 1, adjust **Physics Pins** if necessary and bake before rendering. The garment's **Enable Cloth** property can disable simulation while editing.
 
-Terrain has been removed. Skyboxes now offers **Daylight, Sunrise, Sunset, Overcast and Night**, with procedural Blender materials and no external image dependencies. Kicks, sprays and loading screens are included. Experimental exports also cover wraps, pets/carriers, toys and battle buses. See [release notes](docs/releases/beta-0.14.1.md) for tested examples and outstanding work.
+Terrain has been removed. Skyboxes now offers **Daylight, Sunrise, Sunset, Overcast and Night**, with procedural Blender materials and no external image dependencies. Kicks, sprays and loading screens are included. Experimental exports also cover wraps, pets/carriers, toys and battle buses. See [release notes](docs/releases/beta-0.15.0.md) for tested examples and outstanding work.
 
 ## Update checks
 

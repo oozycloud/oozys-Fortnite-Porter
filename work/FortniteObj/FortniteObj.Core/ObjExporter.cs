@@ -26,7 +26,7 @@ public static class ObjExporter
 		return value.ToString("G9", CultureInfo.InvariantCulture);
 	}
 
-	public static ExportResult Export(List<UObject> meshes, Cosmetic cosmetic, string folder, List<string> warnings, IProgress<string> progress, CancellationToken ct, Dictionary<string, List<UMaterialInterface>> overrides, bool onlyBlend = false, bool matteMaterials = true, IReadOnlyList<RigSceneExporter.SceneTransform?>? transforms = null, IReadOnlyList<USplineMeshComponent?>? splines = null, Dictionary<string, StyleMaterialParameters>? parameterOverrides = null, Dictionary<string, UMaterialInterface>? overlayMaterials = null, bool createBlend = true, Dictionary<string, RigSceneExporter.Attachment>? attachments = null)
+	public static ExportResult Export(List<UObject> meshes, Cosmetic cosmetic, string folder, List<string> warnings, IProgress<string> progress, CancellationToken ct, Dictionary<string, List<UMaterialInterface>> overrides, bool onlyBlend = false, bool matteMaterials = true, IReadOnlyList<RigSceneExporter.SceneTransform?>? transforms = null, IReadOnlyList<USplineMeshComponent?>? splines = null, Dictionary<string, StyleMaterialParameters>? parameterOverrides = null, Dictionary<string, UMaterialInterface>? overlayMaterials = null, bool createBlend = true, Dictionary<string, RigSceneExporter.Attachment>? attachments = null, bool effectMaterials = false)
 	{
 		string text = Installation.SafeName(cosmetic.Name);
 		MaterialExporter materials = new MaterialExporter(folder, warnings, ct, matteMaterials);
@@ -143,7 +143,7 @@ public static class ObjExporter
 						UMaterialInterface uMaterialInterface3 = ((uMaterialInterface2 == null) ? null : overrides.GetValueOrDefault("material:" + uMaterialInterface2.GetPathName())?.FirstOrDefault()) ?? uMaterialInterface2;
 						if (uMaterialInterface3 != null)
 						{
-							materials.Write(mtl, text3, uMaterialInterface3, parameterOverrides?.GetValueOrDefault("instance:" + number) ?? parameterOverrides?.GetValueOrDefault(uMaterialInterface3.GetPathName()));
+							materials.Write(mtl, text3, uMaterialInterface3, parameterOverrides?.GetValueOrDefault("instance:" + number) ?? parameterOverrides?.GetValueOrDefault(uMaterialInterface3.GetPathName()),effect:effectMaterials);
 						}
 						else
 						{

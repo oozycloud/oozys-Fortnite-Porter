@@ -3,6 +3,7 @@ import {GLTFLoader} from './assets/vendor/GLTFLoader.js';
 import {TransformControls} from './assets/vendor/TransformControls.js';
 import {createWheelEffects} from './wheel-effects.js';
 import {RoomEnvironment} from './assets/vendor/RoomEnvironment.js';
+import {createEmoteEffects} from './emote-effects.js';
 
 export class StudioPreview extends EventTarget {
   constructor(canvas, stage) {
@@ -57,7 +58,7 @@ export class StudioPreview extends EventTarget {
     this.camera.position.set(0,0,Math.max(this.extent.y/2/tangent,this.extent.x/2/tangent/this.camera.aspect)*1.2/this.zoom+this.extent.z/2);
     this.camera.near=Math.max(.001,this.camera.position.z/1000);this.camera.far=Math.max(100,this.camera.position.z+this.extent.length()*10);this.camera.updateProjectionMatrix();this.render();
   }
-  render(){if(this.ready&&this.renderer&&!this.contextLost)this.renderer.render(this.scene,this.camera);}
+  render(){if(this.ready&&this.renderer&&!this.contextLost){this.emoteEffects?.update(this.action?this.action.time:this.playbackTime,this.camera);this.renderer.render(this.scene,this.camera);}}
   stopRenderLoop(){if(this.frameRequest)cancelAnimationFrame(this.frameRequest);this.frameRequest=0;}
   resume(){if(this.frameRequest||!this.ready||document.hidden||this.contextLost)return;this.last=null;this.frameRequest=requestAnimationFrame(t=>this.tick(t));}
   tick(time){
@@ -72,7 +73,7 @@ export class StudioPreview extends EventTarget {
     if(this.playing)this.frameRequest=requestAnimationFrame(t=>this.tick(t));else this.last=null;
   }
   notify(){this.dispatchEvent(new CustomEvent('time',{detail:this.info}));}
-  get info(){const t=this.action?Math.min(this.duration,Math.max(0,this.action.time)):this.playbackTime;return{loaded:this.ready,audioTime:this.playbackTime,playing:this.playing,frame:Math.min(this.totalFrames,Math.floor(t*this.fps+1e-5)+1),totalFrames:this.totalFrames,time:t,duration:this.duration,fps:this.fps,hasAnimation:Boolean(this.action||this.wheelEffects?.count),procedural:Boolean(this.wheelEffects?.count),proceduralMeshes:this.wheelEffects?.count||0,measuredFps:this.measuredFps,frameLimit:this.frameLimit,gizmoDragging:Boolean(this.transform?.dragging),wheelControls:[...new Set([...this.wheelBones.keys()].map(n=>n.split('_')[1]))],speed:this.speed};}
+  get info(){const t=this.action?Math.min(this.duration,Math.max(0,this.action.time)):this.playbackTime;return{loaded:this.ready,audioTime:this.playbackTime,playing:this.playing,frame:Math.min(this.totalFrames,Math.floor(t*this.fps+1e-5)+1),totalFrames:this.totalFrames,time:t,duration:this.duration,fps:this.fps,effectMeshes:this.emoteEffects?.count||0,hasAnimation:Boolean(this.action||this.wheelEffects?.count),procedural:Boolean(this.wheelEffects?.count),proceduralMeshes:this.wheelEffects?.count||0,measuredFps:this.measuredFps,frameLimit:this.frameLimit,gizmoDragging:Boolean(this.transform?.dragging),wheelControls:[...new Set([...this.wheelBones.keys()].map(n=>n.split('_')[1]))],speed:this.speed};}
   toggle(){if(this.playing)this.pause();else this.play();}
   play(){if(!this.action&&!this.wheelEffects?.count)return;if(this.action&&!this.meta.loop&&this.action.time>=this.duration-1e-6){this.action.reset();this.action.play();this.playbackTime=0;}this.playing=true;this.lastRender=null;this.fpsStart=null;this.renderedFrames=0;this.resume();this.notify();}
   pause(){this.playing=false;this.stopRenderLoop();this.last=null;this.render();this.notify();}
@@ -97,7 +98,7 @@ export class StudioPreview extends EventTarget {
     this.dispatchEvent(new Event('loading'));
     let gltf;try {gltf=await new GLTFLoader().loadAsync(url);}catch(error){if(request===this.revision)this.dispatchEvent(new CustomEvent('error',{detail:'The model preview could not load. The original model is unchanged. '+(error.message||'')}));throw error;}
     if(request!==this.revision){this.disposeModel(gltf.scene);return false;}
-    const root=gltf.scene;const effects=await createWheelEffects(root);if(request!==this.revision){effects.dispose();this.disposeModel(root);return false;}const mixer=new THREE.AnimationMixer(root);const clip=gltf.animations?.[0];let action=null;
+    const root=gltf.scene;const effects=await createWheelEffects(root);if(request!==this.revision){effects.dispose();this.disposeModel(root);return false;}this.emoteEffects=createEmoteEffects(root);const mixer=new THREE.AnimationMixer(root);const clip=gltf.animations?.[0];let action=null;
     if(clip&&clip.duration>0){action=mixer.clipAction(clip);action.setLoop(meta.loop?THREE.LoopRepeat:THREE.LoopOnce,meta.loop?Infinity:1);action.clampWhenFinished=!meta.loop;action.play();mixer.setTime(0);}
     root.updateMatrixWorld(true);const bounds=new THREE.Box3();
     if(action){const samples=Math.min(90,Math.max(24,Math.ceil(clip.duration*8)));for(let i=0;i<=samples;i++){mixer.setTime(clip.duration*i/samples);root.updateMatrixWorld(true);root.traverse(o=>{if(o.isSkinnedMesh)o.computeBoundingBox();});bounds.union(new THREE.Box3().setFromObject(root,true));}mixer.setTime(0);action.reset();action.play();root.updateMatrixWorld(true);}
@@ -110,6 +111,6 @@ export class StudioPreview extends EventTarget {
     this.extent.copy(size).multiplyScalar(scale);this.extent.x=Math.max(this.extent.x,this.extent.z);this.grid.position.y=-size.y*scale/2;this.grid.visible=this.gridVisible;this.ready=true;this.fit();this.playing=Boolean(action||effects.count)&&!this.reduced.matches;
     this.render();this.notify();this.resume();this.dispatchEvent(new Event('loaded'));return true;
   }
-  clear(){++this.revision;this.pause();this.wheelEffects?.dispose();this.wheelEffects=null;this.playbackTime=0;this.transform?.detach();this.wheelBones.clear();if(this.mixer)this.mixer.stopAllAction();if(this.model){this.pivot.remove(this.model);this.disposeModel(this.model);}this.model=null;this.mixer=null;this.action=null;this.ready=false;this.duration=0;this.totalFrames=1;if(this.renderer)this.renderer.clear();this.notify();}
+  clear(){this.emoteEffects=null;++this.revision;this.pause();this.wheelEffects?.dispose();this.wheelEffects=null;this.playbackTime=0;this.transform?.detach();this.wheelBones.clear();if(this.mixer)this.mixer.stopAllAction();if(this.model){this.pivot.remove(this.model);this.disposeModel(this.model);}this.model=null;this.mixer=null;this.action=null;this.ready=false;this.duration=0;this.totalFrames=1;if(this.renderer)this.renderer.clear();this.notify();}
   dispose(){this.clear();this.observer?.disconnect();this.transform?.dispose();this.environment?.dispose();this.renderer?.dispose();}
 }

@@ -8,7 +8,9 @@ import math
 import struct
 from pathlib import Path
 
-_spec = importlib.util.spec_from_file_location('porter_niagara_vm', Path(__file__).with_name('FortniteObj.niagara_vm.py'))
+_vm_path=Path(__file__).with_name('FortniteObj.niagara_vm.py')
+if not _vm_path.exists():_vm_path=Path(__file__).with_name('niagara_vm.py')
+_spec = importlib.util.spec_from_file_location('porter_niagara_vm', _vm_path)
 vm = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(vm)
 

@@ -395,6 +395,9 @@ if rig and os.path.exists(os.path.join(folder, 'animation.json')):
     with open(os.path.join(folder,'emote-props-report.json'),'w',encoding='utf-8') as f:json.dump(prop_report,f,indent=2)
     with open(os.path.join(folder,'animation-report.json'),'w',encoding='utf-8') as f:
         json.dump(animation_report,f,indent=2)
+if data.get('NiagaraEffect'):
+    from blender_niagara import build_effect
+    meshes=build_effect(folder,data['NiagaraEffect'],data.get('Materials',[]));rig=None
 for obj in meshes:
     for modifier in obj.modifiers:
         if modifier.type == 'CLOTH':

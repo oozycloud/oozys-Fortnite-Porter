@@ -163,6 +163,13 @@ if(args.Contains("--vector-field-probe")) {
  var data=field.SourceData.Data??throw new InvalidDataException("Vector field payload is missing");File.WriteAllBytes(Path.Combine(output,"field.bin"),data);
  Console.WriteLine("Vector field payload: "+data.Length+" bytes");return;
 }
+if(args.Contains("--effect-bake-probe")) {
+ var path=args[Array.IndexOf(args,"--effect-bake-probe")+1];((QualityFileProvider)provider).EnsurePackage(path);var system=provider.LoadPackageObject(path);
+ var method=typeof(GameSession).GetMethod("ExportEmoteEffect",BindingFlags.NonPublic|BindingFlags.Instance)!;
+ double duration=args.Contains("--effect-duration")?double.Parse(args[Array.IndexOf(args,"--effect-duration")+1],System.Globalization.CultureInfo.InvariantCulture):1.1;
+ var warnings=new List<string>();var result=method.Invoke(session,new object[]{system,output,0,duration,warnings,progress,CancellationToken.None});
+ File.WriteAllText(Path.Combine(output,"effect-warnings.json"),JsonConvert.SerializeObject(warnings,Formatting.Indented));Console.WriteLine("BAKED "+result);return;
+}
 if(args.Contains("--emote-notify-probe")) {
  var method=typeof(GameSession).GetMethod("EmoteEffectSources",BindingFlags.NonPublic|BindingFlags.Instance)!;
  var results=new List<object>();var warnings=new List<string>();

@@ -45,8 +45,20 @@ public sealed partial class GameSession
                         // their templates too (for example the TimesTicking countdown notify).
                         var sources=EmoteEffectSources(value,warnings);
                         if(sources.Any(s=>s.ExportType is "NiagaraSystem" or "ParticleSystem")||value.ExportType.Contains("Particle",StringComparison.OrdinalIgnoreCase)||value.ExportType.Contains("Niagara",StringComparison.OrdinalIgnoreCase)){
-                            extras.Add(new{Type=value.ExportType,Owner=owner.GetPathName(),Start=start,End=end,Socket=socket,Bone=bone,Offset=offset,MeshIndex=value.GetOrDefault("MeshInt",0),Sources=sources.Select(s=>s.GetPathName()).ToArray(),Status="Unreal particle runtime is not reproduced"});
-                            if(sources.Length>0)warnings.Add(value.Name+": referenced Unreal particle effect retained in emote extras report; native simulation is not supported.");
+                            foreach(var source in sources){
+                                ct.ThrowIfCancellationRequested();
+                                try{
+                                    if(source.ExportType!="NiagaraSystem")throw new IOException("Legacy particle systems are not supported by the CPU effect exporter");
+                                    int meshIndex=value.GetOrDefault("MeshInt",0);string key="FX|"+source.GetPathName()+"|"+meshIndex+"|"+(end-start).ToString("R",System.Globalization.CultureInfo.InvariantCulture);
+                                    if(!packages.TryGetValue(key,out var package)){
+                                        string relative="props/effect-"+extras.Count.ToString("D3");
+                                        string file=ExportEmoteEffect(source,Path.Combine(folder,relative),meshIndex,end-start,warnings,progress,ct);
+                                        package=(relative+"/"+file,null);packages[key]=package;
+                                    }
+                                    props.Add(new{Id="effect-"+props.Count.ToString("D3"),Name=source.Name,Source=value.GetPathName(),Owner=owner.GetPathName(),Start=start,End=end,Socket=socket,Bone=bone,SocketTransform=socketTransform,Offset=offset,InheritScale=false,AbsoluteScale=false,Loop=false,Sync=true,Effect=true,EffectFps=30,EffectDuration=end-start,package.File});
+                                    extras.Add(new{Type=value.ExportType,Source=source.GetPathName(),Start=start,End=end,Status="CPU effect baked"});
+                                }catch(Exception ex)when(ex is not OperationCanceledException){warnings.Add(value.Name+": effect export failed: "+ex.Message);extras.Add(new{Type=value.ExportType,Source=source.GetPathName(),Start=start,End=end,Status="Effect export failed",Error=ex.Message});}
+                            }
                         }
                         continue;
                     }

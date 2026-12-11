@@ -224,7 +224,7 @@ def export_preview(output,rig,item):
    if parent==rig:return True
    parent=parent.parent
   return False
- objects=[o for o in scene.objects if o.type=='MESH' and not o.hide_render and attached(o)]
+ objects=[o for o in scene.objects if (o.type=='MESH' or o.type=='LIGHT' and o.get('PorterEffect')) and not o.hide_render and attached(o)]
  if not objects:objects=[o for o in scene.objects if o.type=='MESH' and not o.hide_render]
  selected=set(objects)
  for obj in objects:
@@ -244,7 +244,7 @@ def export_preview(output,rig,item):
    factor=1024/max(i.size);i.scale(max(1,round(i.size[0]*factor)),max(1,round(i.size[1]*factor)))
  for material in wheel_materials():material['StudioWheelShader']=preview_wheel_metadata(material)
  native=bool(rig and rig.get('PorterWheelRig') and rig.animation_data and rig.animation_data.action)
- bpy.ops.export_scene.gltf(filepath=output,export_format='GLB',use_selection=True,export_animations=bool(item) or native,export_animation_mode='ACTIVE_ACTIONS',export_frame_range=False,export_anim_slide_to_zero=True,export_extras=True,export_cameras=False,export_lights=False,export_apply=False)
+ bpy.ops.export_scene.gltf(filepath=output,export_format='GLB',use_selection=True,export_animations=bool(item) or native,export_animation_mode='ACTIVE_ACTIONS',export_frame_range=False,export_anim_slide_to_zero=True,export_extras=True,export_cameras=False,export_lights=True,export_apply=False)
 
 def run(cfg):
  action=cfg['action'];warnings=[]
@@ -309,7 +309,9 @@ def run(cfg):
   manifest={'rig':rig.name,'actions':actions,'mappingNeeded':mapping_needed,'sourceBones':source_bones,'boneMap':map_result,'warnings':warnings,'targetBones':[b.name for b in rig.data.bones] if rig else []}
   text=bpy.data.texts.get('Emote Studio.json') or bpy.data.texts.new('Emote Studio.json');text.clear();text.write(json.dumps(manifest))
   progress('Storing emote source data…',.7)
-  source_text=bpy.data.texts.get('Emote Studio sources.json.gz.b64') or bpy.data.texts.new('Emote Studio sources.json.gz.b64');source_text.from_string('\n'.join(textwrap.wrap(base64.b64encode(gzip.compress(json.dumps(source_payloads).encode(),compresslevel=1)).decode(),120)))
+  source_text=bpy.data.texts.get('Emote Studio sources.json.gz.b64') or bpy.data.texts.new('Emote Studio sources.json.gz.b64')
+  encoded=base64.b64encode(gzip.compress(json.dumps(source_payloads).encode(),compresslevel=1)).decode()
+  source_text.from_string('\n'.join(encoded[offset:offset+120] for offset in range(0,len(encoded),120)))
   progress('Selecting the active emote…',.72)
   selected_action(cfg,manifest);progress('Packing project textures…',.74);warnings+=pack();progress('Saving the working model…',.76);bpy.ops.wm.save_as_mainfile(filepath=cfg['blendOutput'])
   return manifest
@@ -322,20 +324,20 @@ def run(cfg):
    from rocketleague_wheel_materials import separate
    separate(bpy)
    bpy.ops.object.select_all(action='DESELECT')
-   selected={o for o in bpy.context.scene.objects if o.type in {'MESH','ARMATURE'} and not o.hide_render}
+   selected={o for o in bpy.context.scene.objects if (o.type in {'MESH','ARMATURE'} or o.type=='LIGHT' and o.get('PorterEffect')) and not o.hide_render}
    for o in list(selected):
     parent=o.parent
     while parent:selected.add(parent);parent=parent.parent
    for o in selected:o.hide_set(False);o.hide_viewport=False;o.select_set(True)
    native=bool(rig and rig.get('PorterWheelRig') and rig.animation_data and rig.animation_data.action)
    bpy.context.view_layer.objects.active=rig
-   if kind=='GLB':bpy.ops.export_scene.gltf(filepath=output,export_format='GLB',use_selection=True,export_animations=bool(item) or native,export_animation_mode='ACTIVE_ACTIONS',export_frame_range=False,export_anim_slide_to_zero=True,export_extras=True,export_cameras=False,export_lights=False)
+   if kind=='GLB':bpy.ops.export_scene.gltf(filepath=output,export_format='GLB',use_selection=True,export_animations=bool(item) or native,export_animation_mode='ACTIVE_ACTIONS',export_frame_range=False,export_anim_slide_to_zero=True,export_extras=True,export_cameras=False,export_lights=True)
    elif kind=='FBX':
     if item:bpy.context.scene.frame_end=math.ceil(rig.animation_data.action.frame_range[1])
     for image in bpy.data.images:
      if image.packed_file and image.has_data:
       image.filepath_raw=str(Path(output).parent/('studio-texture-'+str(list(bpy.data.images).index(image))+'.png'));image.file_format='PNG';image.save()
-    bpy.ops.export_scene.fbx(filepath=output,use_selection=True,object_types={'MESH','ARMATURE','EMPTY'},add_leaf_bones=False,bake_anim=bool(item) or native,bake_anim_use_all_actions=False,bake_anim_use_nla_strips=False,bake_anim_simplify_factor=0,path_mode='COPY',embed_textures=True)
+    bpy.ops.export_scene.fbx(filepath=output,use_selection=True,object_types={'MESH','ARMATURE','EMPTY','LIGHT'},add_leaf_bones=False,bake_anim=bool(item) or native,bake_anim_use_all_actions=False,bake_anim_use_nla_strips=False,bake_anim_simplify_factor=0,path_mode='COPY',embed_textures=True)
    else:raise ValueError('Unsupported export format.')
   return {'output':output,'warnings':warnings,'action':item}
  raise ValueError('Unknown worker action.')

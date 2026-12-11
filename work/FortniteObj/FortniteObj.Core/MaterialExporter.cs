@@ -72,12 +72,14 @@ public sealed class MaterialExporter(string folder, List<string> warnings, Cance
 
 	public IEnumerable<TextureInfo> Textures => _textures.Values;
 
-	public void Write(StreamWriter mtl, string name, UMaterialInterface material, StyleMaterialParameters? parameters = null)
+	public void Write(StreamWriter mtl, string name, UMaterialInterface material, StyleMaterialParameters? parameters = null, bool effect = false)
 	{
 		CMaterialParams2 p = new CMaterialParams2();
         try { material.GetParams(p, EMaterialDepth.AllLayers); }
         catch(Exception ex) when(ex is not OperationCanceledException) { warnings.Add(material.Name+": inherited material parameters were incomplete; retaining resolved instance textures: "+ex.Message); }
 		parameters?.Apply(p);
+        // Effect shaders can use several masks/atlases beyond the ordinary PBR maps.
+        // Preserve named inputs for the effect adapter instead of discarding them.
 		CMaterialParams cMaterialParams = new CMaterialParams();
         try { material.GetParams(cMaterialParams); }
         catch(Exception ex) when(ex is not OperationCanceledException) { warnings.Add(material.Name+": legacy material fallback unavailable: "+ex.Message); }
@@ -275,7 +277,7 @@ public sealed class MaterialExporter(string folder, List<string> warnings, Cance
 		if (!info.Maps.ContainsKey("BaseColor"))
 		{
 			FLinearColor? diffuseColor = cMaterialParams.DiffuseColor;
-			if (!diffuseColor.HasValue)
+			if (!diffuseColor.HasValue && !effect)
 			{
 				warnings.Add(material.Name + ": no base colour texture or constant colour was resolved.");
 			}
@@ -380,6 +382,7 @@ public sealed class MaterialExporter(string folder, List<string> warnings, Cance
             try{return resolve();}
             catch(Exception ex) when(ex is not OperationCanceledException){warnings.Add(material.Name+": fallback texture unavailable: "+ex.Message);return null;}
         }
+        if(effect)foreach(var texture in p.Textures.Take(64))WriteMap("Effect_"+Installation.SafeName(texture.Key),"# effect",Load(texture.Value) as UUnrealMaterial);
 		void WriteMap(string role, string field, UUnrealMaterial? uUnrealMaterial4)
 		{
 			if (uUnrealMaterial4 is UTexture uTexture)
@@ -437,7 +440,9 @@ public sealed class MaterialExporter(string folder, List<string> warnings, Cance
 						using SKData sKData = sKBitmap.Encode(SKEncodedImageFormat.Png, 100);
 						array = sKData.ToArray();
 					}
-					string text3 = $"textures/{_textures.Count:D4}_{Installation.SafeName(uTexture.Name)}_{role}.png";
+					string text3 = effect
+                        ? "textures/fx_"+Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)))[..16]+".png"
+                        : $"textures/{_textures.Count:D4}_{Installation.SafeName(uTexture.Name)}_{role}.png";
 					Directory.CreateDirectory(Path.Combine(folder, "textures"));
 					File.WriteAllBytes(Path.Combine(folder, text3), array);
 					value3 = new TextureInfo(text3, uTexture.GetPathName(), cTexture.Width, cTexture.Height, uTexture.GetFirstMipIndex(), role);

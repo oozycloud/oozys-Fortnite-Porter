@@ -63,10 +63,43 @@ def _load(prop):
     with tempfile.TemporaryDirectory(prefix='porter-emote-prop-') as temp:
         path=Path(temp)/'prop.blend';path.write_bytes(raw)
         with bpy.data.libraries.load(str(path),link=False) as (available,loaded):loaded.objects=list(available.objects)
-    objects=[o for o in loaded.objects if o and o.type in {'MESH','ARMATURE','EMPTY'}]
+    objects=[o for o in loaded.objects if o and (o.type in {'MESH','ARMATURE','EMPTY'} or o.type=='LIGHT' and o.get('PorterEffect'))]
     for obj in loaded.objects:
         if obj and obj not in objects:bpy.data.objects.remove(obj,do_unlink=True)
     return objects
+
+def _retime_effect(objects,prop,clip,start,rate,last,fps):
+    source_fps=float(prop['EffectFps']);duration=float(prop['EffectDuration'])
+    source_frames=[]
+    for frame in range(1,last+1):
+        now=start if clip.get('Loop') and frame==last else start+(frame-1)/fps*rate
+        source_frames.append(1+max(0,min(duration,now-float(prop['Start'])))*source_fps)
+    blocks=set(objects)
+    for obj in objects:
+        if obj.type=='LIGHT':blocks.add(obj.data)
+        if obj.type=='MESH':
+            for material in obj.data.materials:
+                if material and material.node_tree:blocks.add(material.node_tree)
+        if obj.get('PorterEffectSamples'):
+            data=json.loads(obj['PorterEffectSamples']);values=data['colours']
+            obj['PorterEffectSamples']=json.dumps({'fps':fps,'colours':[values[max(0,min(len(values)-1,round(frame-1)))] for frame in source_frames]},separators=(',',':'))
+        if obj.get('PorterEffectLightSamples'):
+            data=json.loads(obj['PorterEffectLightSamples']);values=data['values']
+            obj['PorterEffectLightSamples']=json.dumps({'fps':fps,'values':[values[max(0,min(len(values)-1,round(frame-1)))] for frame in source_frames]},separators=(',',':'))
+    for block in blocks:
+        animation=block.animation_data
+        if not animation or not animation.action:continue
+        if animation.action.users>1:animation.action=animation.action.copy()
+        for layer in animation.action.layers:
+            for strip in layer.strips:
+                for bag in strip.channelbags:
+                    for curve in bag.fcurves:
+                        values=[curve.evaluate(frame) for frame in source_frames]
+                        interpolation=curve.keyframe_points[0].interpolation if curve.keyframe_points else 'LINEAR'
+                        curve.keyframe_points.clear();curve.keyframe_points.add(last)
+                        curve.keyframe_points.foreach_set('co',[n for frame,value in enumerate(values,1) for n in (frame,value)])
+                        for point in curve.keyframe_points:point.interpolation=interpolation
+                        curve.update()
 
 def apply_props(rig,data,clip,bone_map=None):
     """Apply one selected clip. Every supported prop is baked to the same clock."""
@@ -90,6 +123,7 @@ def apply_props(rig,data,clip,bone_map=None):
             if source_bone and not target:raise ValueError('Missing emote prop attachment bone: '+source_bone)
             objects=_load(prop)
             if not any(o.type=='MESH' for o in objects):raise ValueError('Emote prop has no mesh: '+prop['Name'])
+            if prop.get('Effect'):_retime_effect(objects,prop,clip,start,rate,last,fps)
             anchor=bpy.data.objects.new('Emote prop · '+prop['Name'],None);scene.collection.objects.link(anchor)
             anchor['PorterEmotePropTarget']=rig.name;anchor['EmotePropId']=prop['Id'];anchor['EmotePropSource']=prop.get('Source','');anchor['EmotePropSocket']=prop.get('Socket','')
             offset=_transform(prop.get('SocketTransform'))@_transform(prop.get('Offset'))
@@ -135,7 +169,7 @@ def apply_props(rig,data,clip,bone_map=None):
                         pb.rotation_mode='QUATERNION';pb.location=p;pb.rotation_quaternion=q;pb.scale=s
                         for channel in ('location','rotation_quaternion','scale'):pb.keyframe_insert(channel,frame=frame,group=pb.name)
                 animated=True
-            report.append({'Name':prop['Name'],'Socket':prop.get('Socket'),'Bone':target,'Animated':animated,'Start':prop['Start'],'End':prop['End'],'Meshes':sum(o.type=='MESH' for o in objects)})
+            report.append({'Name':prop['Name'],'Socket':prop.get('Socket'),'Bone':target,'Animated':animated or bool(prop.get('Effect')),'Effect':bool(prop.get('Effect')),'Start':prop['Start'],'End':prop['End'],'Meshes':sum(o.type=='MESH' for o in objects)})
         for obj in previous:bpy.data.objects.remove(obj,do_unlink=True)
     except Exception:
         for obj in list(bpy.context.scene.objects):
