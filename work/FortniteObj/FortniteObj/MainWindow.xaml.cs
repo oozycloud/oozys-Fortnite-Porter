@@ -550,10 +550,12 @@ public partial class MainWindow : Window, IComponentConnector
 		{
 			return;
 		}
+		UpdateSeriesFilterVisibility();
+        string? series = IsFortnite ? (SeriesFilter.SelectedItem as ComboBoxItem)?.Tag as string : null;
 		string category = (Category.SelectedItem as ComboBoxItem)?.Content?.ToString();
 		string query = Search.Text.Trim();
         bool websiteQuery = WebsiteAssetId.TryParse(query, out var websiteId);
-		List<Cosmetic> list = _cosmetics.Where((Cosmetic x) => (category == "All assets" || x.Category == category) && (websiteQuery
+		List<Cosmetic> list = _cosmetics.Where((Cosmetic x) => (category == "All assets" || x.Category == category) && (series == null || CosmeticClassification.Key(x) == series) && (websiteQuery
             ? !IsRocketLeague && websiteId.Fortnite == IsFortnite && x.Id.Equals(websiteId.Id, StringComparison.OrdinalIgnoreCase)
             : x.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || x.Id.Contains(query, StringComparison.OrdinalIgnoreCase) || x.ObjectPath.Contains(query, StringComparison.OrdinalIgnoreCase))).ToList();
 		HashSet<Cosmetic> hashSet = CosmeticsGrid.SelectedItems.OfType<Cosmetic>().ToHashSet();
@@ -589,7 +591,7 @@ public partial class MainWindow : Window, IComponentConnector
 		}
 		else
 		{
-			text2 = ((_cosmetics.Count == 0) ? (IsFortnite ? "Connect your Fortnite folder, then scan to browse skins, emotes and worlds." : IsRocketLeague ? "Choose Rocket League, then scan its installed asset packages." : "Choose PC Building Simulator 2, then scan its PC part models.") : "Try another name, ID, or category.");
+			text2 = ((_cosmetics.Count == 0) ? (IsFortnite ? "Connect your Fortnite folder, then scan to browse skins, emotes and worlds." : IsRocketLeague ? "Choose Rocket League, then scan its installed asset packages." : "Choose PC Building Simulator 2, then scan its PC part models.") : "Try another name, ID, asset type, series or rarity.");
 		}
 		emptyDescription.Text = text2;
 	}

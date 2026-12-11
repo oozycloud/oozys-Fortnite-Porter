@@ -3,6 +3,17 @@ using CUE4Parse.FileProvider;
 using Newtonsoft.Json;
 using System.Reflection;
 if(args.Contains("--verbose-parser"))Serilog.Log.Logger = new Serilog.LoggerConfiguration().MinimumLevel.Debug().WriteTo.Sink(new DiagnosticLogSink()).CreateLogger();
+if(args.Contains("--classification-checks")) {
+ var bundled=CosmeticMetadataCatalog.Bundled();var api=CosmeticMetadataCatalog.FromApiJson(File.ReadAllText(args[Array.IndexOf(args,"--classification-checks")+1]));
+ foreach(var pair in new[]{("CID_986_Athena_Commando_M_PlumRetro_4AJA2","marvel"),("CID_379_Athena_Commando_M_BattleHoundFire","lava"),("CID_028_Athena_Commando_F","rare"),("EID_AirHorn","uncommon")}) {
+  var asset=new Cosmetic(pair.Item1,"fixture","Skins","");
+  if(CosmeticClassification.Key(bundled.Enrich(asset))!=pair.Item2||CosmeticClassification.Key(api.Enrich(asset))!=pair.Item2)throw new Exception("Classification missing: "+pair.Item1);
+ }
+ var local=new Cosmetic("EID_AirHorn","test","Animations","",Rarity:"EFortRarity::Legendary",Series:"CreatorCollabSeries");
+ if(CosmeticClassification.Key(api.Enrich(local))!="icon"||CosmeticClassification.Label(local)!="Icon Series")throw new Exception("Local metadata precedence lost");
+ if(CosmeticClassification.Key(bundled.Enrich(new Cosmetic("NO_SUCH_ID","Black Panther","Skins","")))!=null)throw new Exception("Unknown IDs must stay neutral");
+ Console.WriteLine("PASS real Marvel, Lava and rarity IDs through online parser and embedded offline fallback; local metadata precedence and unknown-ID neutrality");return;
+}
 if(args.Contains("--container-header-checks")) {
  foreach(int version in new[]{5,6,7}){
   using var data=new MemoryStream();using(var w=new BinaryWriter(data,System.Text.Encoding.UTF8,true)){
@@ -134,6 +145,13 @@ if(args.Contains("--texture-audit")) {
   File.WriteAllText(Path.Combine(output,"audit-results.json"),System.Text.Json.JsonSerializer.Serialize(results,new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));
  }
  return;
+}
+if(args.Contains("--metadata-probe")) {
+ var names=args[Array.IndexOf(args,"--metadata-probe")+1].Split('|');var results=new List<object>();
+ foreach(var name in names){var asset=list.First(x=>x.Name.Equals(name,StringComparison.OrdinalIgnoreCase));var obj=provider.LoadPackageObject(asset.PackagePath??asset.ObjectPath);var values=new List<object>();
+ foreach(var property in new[]{"Rarity","Series"}){var value=obj.Properties.FirstOrDefault(p=>p.Name.Text==property)?.Tag?.GenericValue;values.Add(new{property,Type=value?.GetType().FullName,Value=value?.ToString(),Json=JsonConvert.SerializeObject(value),Extracted=typeof(GameSession).GetMethod("CosmeticMetadata",BindingFlags.NonPublic|BindingFlags.Static)!.Invoke(null,new object[]{obj,property})});}
+ results.Add(new{asset.Name,Values=values});}
+ File.WriteAllText(Path.Combine(output,"metadata.json"),JsonConvert.SerializeObject(results,Formatting.Indented));Console.WriteLine(JsonConvert.SerializeObject(results,Formatting.Indented));return;
 }
 if(args.Contains("--animation-probe")) {
  foreach(var path in args.Skip(Array.IndexOf(args,"--animation-probe")+1)) {

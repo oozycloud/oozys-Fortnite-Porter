@@ -275,7 +275,9 @@ public sealed partial class GameSession : IDisposable
 		Warnings.Clear();
 		string paks = Installation.Paks(settings.GameFolder);
 		CompatibilityData compatibility = await Compatibility.Prepare(settings, progress, ct);
-		FortniteGgCatalog fortniteGg = await FortniteGgCatalog.LoadAsync(progress, ct);
+		var metadataTask=CosmeticMetadataCatalog.LoadAsync(progress,ct);
+        FortniteGgCatalog fortniteGg = await FortniteGgCatalog.LoadAsync(progress, ct);
+        CosmeticMetadataCatalog classifications=await metadataTask;
 		if (!Enum.TryParse<EGame>(settings.EngineVersion, out var game))
 		{
 			throw new ArgumentException("Choose a supported engine version.");
@@ -402,7 +404,7 @@ public sealed partial class GameSession : IDisposable
 			}
 			list.AddRange(BuiltInSkyboxes);
 			progress.Report("Loading catalog thumbnails…");
-			list = (from x in list.Select(fortniteGg.Enrich)
+			list = (from x in list.Select(classifications.Enrich).Select(fortniteGg.Enrich)
 				select LocalPreview(x, ct)).ToList();
 			progress.Report($"Ready · {list.Count:N0} assets across {list.Select((Cosmetic c) => c.Category).Distinct().Count()} categories" + ((num > 0) ? $" · {num:N0} unreadable packages" : ""));
 			return list.DistinctBy((Cosmetic x) => x.ObjectPath).OrderBy((Cosmetic x) => x.Name, StringComparer.OrdinalIgnoreCase).ToList();

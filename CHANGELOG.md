@@ -2,6 +2,16 @@
 
 Changes to **oozy's porter studio**, formerly **oozy's Fortnite Porter** and **Fortnite Porter Studio**. Entries distinguish verified packaged changes from current development. The beta sequence intentionally resets after 2.2.0.
 
+## beta 0.14.1 — 11 December 2026
+
+- Fix neutral card colours when cooked Fortnite definitions omit rarity/series metadata, using exact-ID catalog data with an offline snapshot and refresh cache.
+- Add the Series & rarity dropdown above asset type, combined with search and category filters.
+- Strengthen card colour borders and backgrounds, including Crew and Golden series.
+- Add animated series card backgrounds with reduced-motion and minimized-window handling.
+- Verify real cosmetic IDs, full installed-game scan, native filtering, empty states and game-switch reset.
+
+[Release notes](docs/releases/beta-0.14.1.md).
+
 ## beta 0.14.0 — 10 December 2026
 
 - Export directly referenced emote meshes with packed textures, socket offsets and visibility timing.

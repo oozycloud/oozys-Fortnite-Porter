@@ -18,6 +18,7 @@
     <RootNamespace />
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="cosmetic-classifications.json" LogicalName="cosmetic-classifications.json" />
     <EmbeddedResource Include="website-id-registry.json" LogicalName="website-id-registry.json" />
     <None Remove="FortniteObj.blender_materials.py" />
     <None Remove="FortniteObj.blender_rig.py" />
