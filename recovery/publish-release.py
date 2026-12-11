@@ -15,7 +15,7 @@ if release is None:
  release=api('POST','/releases',{'tag_name':tag,'target_commitish':commit,'name':"oozy's porter studio beta "+version,'body':Path('docs/releases/beta-'+version+'.md').read_text(encoding='utf-8'),'draft':True,'prerelease':True})
 elif release['draft']:
  commit=subprocess.check_output(['git','-C','work/github-docs','rev-parse','HEAD'],text=True).strip()
- release=api('PATCH','/releases/'+str(release['id']),{'target_commitish':commit,'body':Path('docs/releases/beta-'+version+'.md').read_text(encoding='utf-8')})
+ release=api('PATCH','/releases/'+str(release['id']),{'tag_name':tag,'target_commitish':commit,'body':Path('docs/releases/beta-'+version+'.md').read_text(encoding='utf-8')})
 print('Prepared release',tag,flush=True)
 assets={a['name']:a for a in release['assets']}
 def normalized(name):return name.replace(' (beta ','.beta.').replace(')','')
@@ -46,6 +46,6 @@ for file in files:
  asset=upload(file,label=file.name);checks.append(hashlib.file_digest(file.open('rb'),'sha256').hexdigest()+'  '+asset['name'])
 checksum=Path('recovery')/f'release-SHA256-beta-{version}.txt';checksum.write_text('\n'.join(checks)+'\n');upload(checksum,name=f'oozys-Porter-Studio-SHA256 (beta {version}).txt')
 verified=api('GET','/releases/'+str(release['id']));assert len(verified['assets'])>=4 and all(assets[normalized(f.name)]['size']==f.stat().st_size for f in files)
-if release['draft']:release=api('PATCH','/releases/'+str(release['id']),{'draft':False,'prerelease':True})
+if release['draft']:release=api('PATCH','/releases/'+str(release['id']),{'tag_name':tag,'draft':False,'prerelease':True})
 print('PUBLISHED',release['html_url'],flush=True)
 Path('recovery/published-beta'+version+'.json').write_text(json.dumps({'url':release['html_url'],'assets':[{'name':a['name'],'size':a['size'],'url':a['browser_download_url']} for a in release['assets']]},indent=2))
