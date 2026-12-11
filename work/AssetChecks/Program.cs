@@ -125,7 +125,7 @@ List<Cosmetic> list;
 AbstractFileProvider provider;
 if(args.Contains("--meshdiag") || args.Contains("--cached-export") || args.Contains("--texture-audit")) {
  var settings=AppSettings.Load();var compatibility=await Compatibility.Prepare(settings,progress,CancellationToken.None);
- var q=new QualityFileProvider(Installation.Paks(settings.GameFolder),new CUE4Parse.UE4.Versions.VersionContainer(Enum.Parse<CUE4Parse.UE4.Versions.EGame>(settings.EngineVersion), optionOverrides: args.Contains("--mobile-min") || args.Contains("--cached-export") || args.Contains("--texture-audit") ? new Dictionary<string,bool>{{"SkeletalMesh.KeepMobileMinLODSettingOnDesktop",true}} : null)) {MappingsContainer=new CurrentUsmapProvider(compatibility.MappingPath),EnablePackageStreaming=true,Progress=progress};
+ var q=new QualityFileProvider(Installation.Paks(settings.GameFolder),new CUE4Parse.UE4.Versions.VersionContainer(Enum.Parse<CUE4Parse.UE4.Versions.EGame>(settings.EngineVersion), optionOverrides: args.Contains("--mobile-min") || args.Contains("--cached-export") || args.Contains("--texture-audit") ? new Dictionary<string,bool>{{"SkeletalMesh.KeepMobileMinLODSettingOnDesktop",true},{"StaticMesh.KeepMobileMinLODSettingOnDesktop",true}} : null)) {MappingsContainer=new CurrentUsmapProvider(compatibility.MappingPath),EnablePackageStreaming=true,Progress=progress};
  q.Initialize();q.SubmitKeys(compatibility.Keys);q.PostMount();q.LoadVirtualPaths();File.WriteAllText(Path.Combine(output,"engine-config.json"),JsonConvert.SerializeObject(q.DefaultEngine,Formatting.Indented));Console.WriteLine("PROVIDER MOBILE MIN "+q.Versions["SkeletalMesh.KeepMobileMinLODSettingOnDesktop"]);provider=q;list=new();
  if(args.Contains("--cached-export") || args.Contains("--texture-audit")) {
   typeof(GameSession).GetField("_provider",BindingFlags.NonPublic|BindingFlags.Instance)!.SetValue(session,q);
@@ -145,6 +145,36 @@ if(args.Contains("--texture-audit")) {
   File.WriteAllText(Path.Combine(output,"audit-results.json"),System.Text.Json.JsonSerializer.Serialize(results,new System.Text.Json.JsonSerializerOptions{WriteIndented=true}));
  }
  return;
+}
+if(args.Contains("--fx-geometry-probe")) {
+ CUE4Parse.Globals.FatalObjectSerializationErrors=true;
+ var results=new List<object>();
+ foreach(var path in args[Array.IndexOf(args,"--fx-geometry-probe")+1].Split('|')) {
+  try{((QualityFileProvider)provider).EnsurePackage(path);var obj=provider.LoadPackageObject(path);string folder=Path.Combine(output,obj.Name);Directory.CreateDirectory(folder);var warnings=new List<string>();
+  var result=ObjExporter.Export(new(){obj},new Cosmetic("QA_FX",obj.Name,"Effect meshes",obj.GetPathName()),folder,warnings,progress,CancellationToken.None,new(),matteMaterials:false,createBlend:false);results.Add(new{obj.Name,Result=result});Console.WriteLine("MESH OK "+obj.Name+" "+result.Meshes+" meshes "+result.Textures+" textures");}
+  catch(Exception ex){Console.WriteLine("MESH FAILED "+path+" "+ex);results.Add(new{Path=path,Error=ex.ToString()});}
+ }
+ File.WriteAllText(Path.Combine(output,"results.json"),JsonConvert.SerializeObject(results,Formatting.Indented));return;
+}
+if(args.Contains("--vector-field-probe")) {
+ var path=args[Array.IndexOf(args,"--vector-field-probe")+1];((QualityFileProvider)provider).EnsurePackage(path);
+ var field=provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.VectorField.UVectorFieldStatic>(path)??throw new InvalidDataException("Vector field was not loaded");
+ File.WriteAllText(Path.Combine(output,"field.json"),JsonConvert.SerializeObject(field,Formatting.Indented));
+ var data=field.SourceData.Data??throw new InvalidDataException("Vector field payload is missing");File.WriteAllBytes(Path.Combine(output,"field.bin"),data);
+ Console.WriteLine("Vector field payload: "+data.Length+" bytes");return;
+}
+if(args.Contains("--emote-notify-probe")) {
+ var method=typeof(GameSession).GetMethod("EmoteEffectSources",BindingFlags.NonPublic|BindingFlags.Instance)!;
+ var results=new List<object>();var warnings=new List<string>();
+ var path=args[Array.IndexOf(args,"--emote-notify-probe")+1];((QualityFileProvider)provider).EnsurePackage(path);
+ var animation=provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.Animation.UAnimSequenceBase>(path)??throw new InvalidDataException("Animation was not loaded");
+ foreach(var notify in animation.Notifies??[])foreach(var reference in new[]{notify.NotifyStateClass,notify.Notify}){
+  if(reference==null||reference.IsNull)continue;var obj=reference.Load();if(obj==null)continue;
+  var sources=(CUE4Parse.UE4.Assets.Exports.UObject[])method.Invoke(session,new object[]{obj,warnings})!;
+  if(sources.Length>0)results.Add(new{Type=obj.ExportType,Start=notify.GetTime(),Duration=notify.Duration,MeshIndex=obj.GetOrDefault("MeshInt",0),Sources=sources.Select(x=>x.GetPathName()).ToArray()});
+ }
+ File.WriteAllText(Path.Combine(output,"notifies.json"),JsonConvert.SerializeObject(new{Effects=results,Warnings=warnings},Formatting.Indented));
+ Console.WriteLine("Detected "+results.Count+" effect notifies");return;
 }
 if(args.Contains("--metadata-probe")) {
  var names=args[Array.IndexOf(args,"--metadata-probe")+1].Split('|');var results=new List<object>();

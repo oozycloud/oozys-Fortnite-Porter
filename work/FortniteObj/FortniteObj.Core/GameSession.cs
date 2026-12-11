@@ -288,7 +288,8 @@ public sealed partial class GameSession : IDisposable
 			_provider = new QualityFileProvider(paks, new VersionContainer(game, optionOverrides: new Dictionary<string, bool>
             {
                 // Fortnite cooks this field even when its configuration INI is absent.
-                ["SkeletalMesh.KeepMobileMinLODSettingOnDesktop"] = true
+                ["SkeletalMesh.KeepMobileMinLODSettingOnDesktop"] = true,
+                ["StaticMesh.KeepMobileMinLODSettingOnDesktop"] = game >= EGame.GAME_UE5_9
             }))
 			{
 				MappingsContainer = new CurrentUsmapProvider(compatibility.MappingPath),
