@@ -5,6 +5,18 @@ import {createWheelEffects} from './wheel-effects.js';
 import {RoomEnvironment} from './assets/vendor/RoomEnvironment.js';
 import {createEmoteEffects} from './emote-effects.js';
 
+function framingBounds(root){
+  const bounds=new THREE.Box3(),box=new THREE.Box3();let found=false;
+  root.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    let owner=mesh;while(owner&&owner!==root){if(owner.userData?.PorterEffect)return;owner=owner.parent;}
+    if(mesh.isSkinnedMesh)mesh.computeBoundingBox();else mesh.geometry.computeBoundingBox();
+    const local=mesh.boundingBox||mesh.geometry.boundingBox;
+    if(local){bounds.union(box.copy(local).applyMatrix4(mesh.matrixWorld));found=true;}
+  });
+  return found?bounds:bounds.setFromObject(root,true);
+}
+
 export class StudioPreview extends EventTarget {
   constructor(canvas, stage) {
     super(); this.canvas=canvas;this.stage=stage;this.revision=0;this.model=null;this.mixer=null;this.action=null;this.meta={};this.duration=0;this.fps=30;this.totalFrames=1;this.playing=false;this.speed=1;this.frameLimit=0;this.measuredFps=0;this.playbackTime=0;this.wheelEffects=null;this.lastRender=null;this.fpsStart=null;this.renderedFrames=0;this.lastNotify=0;this.ready=false;this.frameRequest=0;this.last=null;this.orbit=new THREE.Vector2();this.pointers=new Map();this.zoom=1;this.gridVisible=false;
@@ -101,8 +113,8 @@ export class StudioPreview extends EventTarget {
     const root=gltf.scene;const effects=await createWheelEffects(root);if(request!==this.revision){effects.dispose();this.disposeModel(root);return false;}this.emoteEffects=createEmoteEffects(root);const mixer=new THREE.AnimationMixer(root);const clip=gltf.animations?.[0];let action=null;
     if(clip&&clip.duration>0){action=mixer.clipAction(clip);action.setLoop(meta.loop?THREE.LoopRepeat:THREE.LoopOnce,meta.loop?Infinity:1);action.clampWhenFinished=!meta.loop;action.play();mixer.setTime(0);}
     root.updateMatrixWorld(true);const bounds=new THREE.Box3();
-    if(action){const samples=Math.min(90,Math.max(24,Math.ceil(clip.duration*8)));for(let i=0;i<=samples;i++){mixer.setTime(clip.duration*i/samples);root.updateMatrixWorld(true);root.traverse(o=>{if(o.isSkinnedMesh)o.computeBoundingBox();});bounds.union(new THREE.Box3().setFromObject(root,true));}mixer.setTime(0);action.reset();action.play();root.updateMatrixWorld(true);}
-    else bounds.setFromObject(root,true);
+    if(action){const samples=Math.min(90,Math.max(24,Math.ceil(clip.duration*8)));for(let i=0;i<=samples;i++){mixer.setTime(clip.duration*i/samples);root.updateMatrixWorld(true);bounds.union(framingBounds(root));}mixer.setTime(0);action.reset();action.play();root.updateMatrixWorld(true);}
+    else bounds.copy(framingBounds(root));
     if(bounds.isEmpty()) {this.disposeModel(root);throw new Error('The imported file has no visible model geometry.');}
     const size=bounds.getSize(new THREE.Vector3());const scale=3.3/Math.max(size.x,size.y,size.z,.001);const centered=new THREE.Group();centered.position.copy(bounds.getCenter(new THREE.Vector3())).negate();centered.add(root);const holder=new THREE.Group();holder.add(centered);holder.scale.setScalar(scale);
     this.pause();this.wheelEffects?.dispose();this.wheelEffects=effects;this.playbackTime=0;if(this.mixer)this.mixer.stopAllAction();if(this.model){this.pivot.remove(this.model);this.disposeModel(this.model);}this.model=holder;this.pivot.add(holder);this.mixer=mixer;this.action=action;this.wheelBones.clear();this.wheelAnimated.clear();this.transform.detach();root.traverse(bone=>{if(bone.isBone&&/^wheel_(FL|FR|RL|RR)_(steer|roll)$/.test(bone.name)){this.wheelBones.set(bone.name,{bone,rest:bone.quaternion.clone(),source:bone.quaternion.clone()});if(clip?.tracks.some(t=>t.name.includes(bone.name+'.quaternion')||t.name.includes('['+bone.name+']')))this.wheelAnimated.add(bone.name);}});this.applyWheelTransforms();this.meta=meta;this.duration=clip?.duration||(effects.count?60:0);this.fps=Number(meta.fps)>0?Number(meta.fps):30;

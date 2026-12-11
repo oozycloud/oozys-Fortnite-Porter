@@ -13,6 +13,9 @@ releases=api('GET','/releases?per_page=100');release=next((r for r in releases i
 if release is None:
  commit=subprocess.check_output(['git','-C','work/github-docs','rev-parse','HEAD'],text=True).strip()
  release=api('POST','/releases',{'tag_name':tag,'target_commitish':commit,'name':"oozy's porter studio beta "+version,'body':Path('docs/releases/beta-'+version+'.md').read_text(encoding='utf-8'),'draft':True,'prerelease':True})
+elif release['draft']:
+ commit=subprocess.check_output(['git','-C','work/github-docs','rev-parse','HEAD'],text=True).strip()
+ release=api('PATCH','/releases/'+str(release['id']),{'target_commitish':commit,'body':Path('docs/releases/beta-'+version+'.md').read_text(encoding='utf-8')})
 print('Prepared release',tag,flush=True)
 assets={a['name']:a for a in release['assets']}
 def normalized(name):return name.replace(' (beta ','.beta.').replace(')','')
